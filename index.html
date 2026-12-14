@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dialoq Studio — Gemini TTS Clone (@Tanya.Kenapa)</title>
+  <style>
+    :root {
+      --bg: #121215;
+      --card: #1b1c20;
+      --surface: #25272d;
+      --border: #33363f;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #e11d48;
+      --accent-hover: #be123c;
+      --accent-soft: rgba(225, 29, 72, 0.15);
+      --ok: #16a34a;
+      --err: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 14px; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center;
+    }
+    .wrap { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Top Bar mirip Dialoq Studio */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo-box {
+      width: 34px; height: 34px; border-radius: 9px; background: var(--accent);
+      display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; font-size: 1rem;
+    }
+    .brand h1 { margin: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand small { display: block; font-size: 0.72rem; color: var(--muted); }
+    .lang-pill {
+      display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; overflow: hidden;
+    }
+    .lang-pill button {
+      background: transparent; color: var(--muted); border: none; padding: 6px 11px;
+      font-size: 0.78rem; font-weight: 700; cursor: pointer;
+    }
+    .lang-pill button.active { background: var(--accent); color: #fff; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 11px;
+    }
+    .label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+    label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+
+    input, select, textarea {
+      width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 0.93rem; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { min-height: 195px; resize: vertical; line-height: 1.55; }
+
+    .api-row { display: flex; gap: 8px; }
+    .api-row input { flex: 1; }
+    .btn {
+      cursor: pointer; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 13px; font-weight: 600; font-size: 0.84rem;
+      background: var(--surface); color: var(--text); text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: 0.15s ease; white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      width: 100%; background: var(--accent); border-color: var(--accent); color: #fff;
+      font-size: 0.96rem; padding: 13px; font-weight: 700;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-download {
+      width: 100%; background: var(--ok); border-color: var(--ok); color: #fff;
+      font-size: 0.95rem; padding: 12px; font-weight: 700;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .voice-btn {
+      width: 100%; justify-content: space-between; padding: 11px 12px; font-size: 0.92rem;
+    }
+    .voice-badge {
+      font-size: 0.74rem; padding: 2px 8px; border-radius: 6px;
+      background: var(--accent-soft); color: #fda4af;
+    }
+
+    .tags-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tag-chip {
+      font-size: 0.75rem; padding: 5px 9px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .tag-chip:hover { color: var(--text); border-color: var(--accent); }
+
+    .status { font-size: 0.84rem; padding: 10px 12px; border-radius: 10px; display: none; line-height: 1.4; }
+    .status.info { display: block; background: #1e293b; color: #93c5fd; border: 1px solid #334155; }
+    .status.err { display: block; background: #3b1219; color: #fecaca; border: 1px solid #7f1d1d; }
+    .status.ok { display: block; background: #0f2e1b; color: #bbf7d0; border: 1px solid #14532d; }
+    audio { width: 100%; border-radius: 10px; }
+
+    /* Bottom-Sheet Modal Persis Screenshot */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
+      display: none; align-items: flex-end; justify-content: center; z-index: 999; padding: 10px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 540px; max-height: 84vh;
+      background: #1f2024; border: 1px solid #34363e; border-radius: 20px;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    }
+    .modal-top {
+      padding: 12px 16px; border-bottom: 1px solid #2e3038;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-top span { font-size: 0.92rem; font-weight: 700; color: var(--muted); }
+    .modal-scroll { overflow-y: auto; padding-bottom: 14px; }
+    .cat-header {
+      padding: 14px 18px 8px; font-size: 0.92rem; font-weight: 600;
+      color: #d1d5db; background: #1f2024; position: sticky; top: 0; z-index: 2;
+    }
+    .v-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; border-bottom: 1px solid rgba(255,255,255,0.06);
+      cursor: pointer; user-select: none;
+    }
+    .v-row:active { background: rgba(255,255,255,0.05); }
+    .v-name { font-size: 1rem; color: #f3f4f6; }
+    .radio-outer {
+      width: 22px; height: 22px; border-radius: 50%; border: 2px solid #9ca3af;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .v-row.selected .radio-outer { border-color: #e11d48; }
+    .v-row.selected .radio-outer::after {
+      content: ""; width: 10px; height: 10px; border-radius: 50%; background: #e11d48;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo-box">D</div>
+        <div>
+          <h1>Dialoq Studio <span style="font-weight:400;color:var(--muted);font-size:0.82rem;">• Backup</span></h1>
+          <small>Google Gemini Native TTS (30 Voices)</small>
+        </div>
+      </div>
+      <div class="lang-pill">
+        <button type="button" id="langID" class="active">ID</button>
+        <button type="button" id="langEN">EN</button>
+      </div>
+    </div>
+
+    <!-- API Key Card -->
+    <div class="card">
+      <div class="label-row">
+        <label for="apiKey" id="lblApiKey">Gemini API Key</label>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-size:0.78rem;color:#fda4af;text-decoration:none;font-weight:600;">🔑 Get API Key ↗</a>
+      </div>
+      <div class="api-row">
+        <input type="password" id="apiKey" placeholder="Tempel Gemini API Key (AIzaSy...)" autocomplete="off" />
+        <button type="button" class="btn" id="toggleEye" title="Lihat/Sembunyikan">👁️</button>
+      </div>
+    </div>
+
+    <!-- Controls & Script Card -->
+    <div class="card">
+      <div class="grid-2">
+        <div>
+          <div class="label-row"><label id="lblTemplate">Template Dialog</label></div>
+          <select id="templateSelect">
+            <option value="narasi">Narasi (1 Pembicara — @Tanya.Kenapa)</option>
+            <option value="edukasi">Narasi Edukasi Santai & Antusias</option>
+            <option value="serius">Narasi Medis / Informatif Tegas</option>
+            <option value="cerita">Bercerita Hangat & Mengalir</option>
+          </select>
+        </div>
+        <div>
+          <div class="label-row"><label id="lblVoice">Suara (Google Gemini)</label></div>
+          <button type="button" class="btn voice-btn" id="openVoiceBtn">
+            <span id="voiceDisplay">Puck — Upbeat</span>
+            <span class="voice-badge" id="genderDisplay">Laki-laki ▾</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="label-row"><label for="modelSelect">Model Gemini TTS</label></div>
+          <select id="modelSelect">
+            <option value="gemini-2.5-flash-preview-tts">gemini-2.5-flash-preview-tts</option>
+            <option value="gemini-2.5-pro-preview-tts">gemini-2.5-pro-preview-tts</option>
+          </select>
+        </div>
+        <div>
+          <div class="label-row"><label for="outName">Nama File Audio (.wav)</label></div>
+          <input type="text" id="outName" value="narasi_tk" placeholder="contoh: perokok_susah_berhenti" />
+        </div>
+      </div>
+
+      <div>
+        <div class="label-row">
+          <label for="scriptInput" id="lblScript">Naskah</label>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn" id="sampleBtn" style="padding:4px 10px;font-size:0.76rem;">✨ Sample</button>
+            <button type="button" class="btn" id="clearBtn" style="padding:4px 10px;font-size:0.76rem;">Hapus</button>
+          </div>
+        </div>
+        <textarea id="scriptInput" placeholder="Tempel naskah dari skill di sini..."></textarea>
+        <div class="tags-bar" style="margin-top:8px;">
+          <span class="tag-chip" data-tag="[antusias] ">+ [antusias]</span>
+          <span class="tag-chip" data-tag="[serius] ">+ [serius]</span>
+          <span class="tag-chip" data-tag="[penasaran] ">+ [penasaran]</span>
+          <span class="tag-chip" data-tag="[jeda sebentar] ">+ [jeda]</span>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" id="generateBtn">▶ Generate Audio</button>
+
+      <div id="statusBox" class="status"></div>
+
+      <div id="outputWrap" style="display:none;flex-direction:column;gap:10px;">
+        <audio id="player" controls></audio>
+        <a id="dlBtn" class="btn btn-download" download="narasi_tk.wav">⬇ Download WAV</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Daftar Suara (Urutan Perempuan & Laki-laki persis screenshot) -->
+  <div class="modal-backdrop" id="voiceModal">
+    <div class="modal-sheet">
+      <div class="modal-top">
+        <span id="modalTitle">Pilih Suara</span>
+        <button type="button" class="btn" id="closeModalBtn" style="padding:5px 12px;font-size:0.78rem;">Selesai</button>
+      </div>
+      <div class="modal-scroll" id="voiceScroll"></div>
+    </div>
+  </div>
+
+  <script>
+    // Urutan 100% identik dengan screenshot Dialoq Studio
+    const FEMALE_VOICES = [
+      ["Zephyr", "Bright"],
+      ["Kore", "Firm"],
+      ["Leda", "Youthful"],
+      ["Aoede", "Breezy"],
+      ["Callirrhoe", "Easy-going"],
+      ["Autonoe", "Bright"],
+      ["Despina", "Smooth"],
+      ["Erinome", "Clear"],
+      ["Laomedeia", "Upbeat"],
+      ["Achernar", "Soft"],
+      ["Gacrux", "Mature"],
+      ["Pulcherrima", "Forward"],
+      ["Vindemiatrix", "Gentle"],
+      ["Sulafat", "Warm"]
+    ];
+
+    const MALE_VOICES = [
+      ["Puck", "Upbeat"],
+      ["Charon", "Informative"],
+      ["Fenrir", "Excitable"],
+      ["Orus", "Firm"],
+      ["Enceladus", "Breathy"],
+      ["Iapetus", "Clear"],
+      ["Umbriel", "Easy-going"],
+      ["Algieba", "Smooth"],
+      ["Algenib", "Gravelly"],
+      ["Rasalgethi", "Informative"],
+      ["Alnilam", "Firm"],
+      ["Schedar", "Even"],
+      ["Achird", "Friendly"],
+      ["Zubenelgenubi", "Casual"],
+      ["Sadachbia", "Lively"],
+      ["Sadaltager", "Knowledgeable"]
+    ];
+
+    const PROMPTS = {
+      id: {
+        narasi: "Bacakan naskah berikut dalam Bahasa Indonesia secara natural, jelas, dan ekspresif seperti narator video edukasi:",
+        edukasi: "Bacakan naskah berikut dalam Bahasa Indonesia dengan gaya santai, antusias, ramah, dan bertenaga:",
+        serius: "Bacakan naskah berikut dalam Bahasa Indonesia dengan nada informatif, tegas, dan berwibawa:",
+        cerita: "Bacakan naskah berikut dalam Bahasa Indonesia dengan intonasi bercerita yang hangat dan mengalir:"
+      },
+      en: {
+        narasi: "Read the following script naturally, clearly, and expressively like an educational narrator:",
+        edukasi: "Read the following script in a casual, upbeat, friendly, and energetic tone:",
+        serius: "Read the following script in an informative, firm, and authoritative tone:",
+        cerita: "Read the following script in a warm, smooth storytelling tone:"
+      }
+    };
+
+    let lang = localStorage.getItem("ds_lang") || "id";
+    let selectedVoice = localStorage.getItem("ds_voice") || "Puck";
+
+    const apiKeyEl = document.getElementById("apiKey");
+    const templateEl = document.getElementById("templateSelect");
+    const modelEl = document.getElementById("modelSelect");
+    const outNameEl = document.getElementById("outName");
+    const scriptEl = document.getElementById("scriptInput");
+    const generateBtn = document.getElementById("generateBtn");
+    const statusBox = document.getElementById("statusBox");
+    const outputWrap = document.getElementById("outputWrap");
+    const player = document.getElementById("player");
+    const dlBtn = document.getElementById("dlBtn");
+
+    const voiceModal = document.getElementById("voiceModal");
+    const voiceScroll = document.getElementById("voiceScroll");
+    const voiceDisplay = document.getElementById("voiceDisplay");
+    const genderDisplay = document.getElementById("genderDisplay");
+
+    apiKeyEl.value = localStorage.getItem("ds_apikey") || "";
+    apiKeyEl.addEventListener("input", () => localStorage.setItem("ds_apikey", apiKeyEl.value.trim()));
+
+    document.getElementById("toggleEye").addEventListener("click", () => {
+      apiKeyEl.type = apiKeyEl.type === "password" ? "text" : "password";
+    });
+
+    function setLang(newLang) {
+      lang = newLang;
+      localStorage.setItem("ds_lang", lang);
+      document.getElementById("langID").classList.toggle("active", lang === "id");
+      document.getElementById("langEN").classList.toggle("active", lang === "en");
+      updateVoiceLabel();
+      renderModal();
+    }
+    document.getElementById("langID").addEventListener("click", () => setLang("id"));
+    document.getElementById("langEN").addEventListener("click", () => setLang("en"));
+
+    function findVoiceInfo(id) {
+      const f = FEMALE_VOICES.find(v => v[0] === id);
+      if (f) return { id: f[0], desc: f[1], gender: lang === "id" ? "Perempuan" : "Female" };
+      const m = MALE_VOICES.find(v => v[0] === id) || MALE_VOICES[0];
+      return { id: m[0], desc: m[1], gender: lang === "id" ? "Laki-laki" : "Male" };
+    }
+
+    function updateVoiceLabel() {
+      const info = findVoiceInfo(selectedVoice);
+      voiceDisplay.textContent = `${info.id} — ${info.desc}`;
+      genderDisplay.textContent = `${info.gender} ▾`;
+    }
+
+    function renderModal() {
+      voiceScroll.innerHTML = "";
+      const groups = [
+        { title: lang === "id" ? "Perempuan" : "Female", list: FEMALE_VOICES },
+        { title: lang === "id" ? "Laki-laki" : "Male", list: MALE_VOICES }
+      ];
+      groups.forEach(g => {
+        const h = document.createElement("div");
+        h.className = "cat-header";
+        h.textContent = g.title;
+        voiceScroll.appendChild(h);
+
+        g.list.forEach(([id, desc]) => {
+          const row = document.createElement("div");
+          row.className = "v-row" + (id === selectedVoice ? " selected" : "");
+          row.innerHTML = `<span class="v-name">${id} — ${desc}</span><span class="radio-outer"></span>`;
+          row.addEventListener("click", () => {
+            selectedVoice = id;
+            localStorage.setItem("ds_voice", selectedVoice);
+            updateVoiceLabel();
+            renderModal();
+            voiceModal.classList.remove("open");
+          });
+          voiceScroll.appendChild(row);
+        });
+      });
+    }
+
+    document.getElementById("openVoiceBtn").addEventListener("click", () => voiceModal.classList.add("open"));
+    document.getElementById("closeModalBtn").addEventListener("click", () => voiceModal.classList.remove("open"));
+    voiceModal.addEventListener("click", (e) => { if (e.target === voiceModal) voiceModal.classList.remove("open"); });
+
+    document.querySelectorAll(".tag-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const tag = chip.getAttribute("data-tag");
+        const start = scriptEl.selectionStart || 0;
+        const end = scriptEl.selectionEnd || 0;
+        const val = scriptEl.value;
+        scriptEl.value = val.slice(0, start) + tag + val.slice(end);
+        scriptEl.focus();
+      });
+    });
+
+    document.getElementById("sampleBtn").addEventListener("click", () => {
+      outNameEl.value = "kenapa_perokok_susah_berhenti";
+      scriptEl.value = "[penasaran] Kenapa seorang perokok susah banget buat berhenti, padahal sudah tahu bahayanya? [antusias] Jawabannya ada di dalam otak kamu! Begitu asap rokok dihisap, zat nikotin melesat ke otak hanya dalam sepuluh detik. [serius] Di sana, nikotin membajak sistem hadiah otak dengan membanjiri hormon dopamin, bikin tubuh terasa rileks sesaat.";
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      scriptEl.value = "";
+      scriptEl.focus();
+    });
+
+    function showStatus(msg, cls) {
+      statusBox.textContent = msg;
+      statusBox.className = "status " + cls;
+    }
+
+    function pcmToWavBlob(b64, sampleRate = 24000) {
+      const bin = atob(b64);
+      const pcm = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) pcm[i] = bin.charCodeAt(i);
+
+      const buffer = new ArrayBuffer(44 + pcm.length);
+      const view = new DataView(buffer);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + pcm.length, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, pcm.length, true);
+
+      new Uint8Array(buffer, 44).set(pcm);
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    let blobUrl = null;
+
+    generateBtn.addEventListener("click", async () => {
+      const key = apiKeyEl.value.trim();
+      const text = scriptEl.value.trim();
+      const model = modelEl.value;
+      const tpl = templateEl.value;
+      const fname = (outNameEl.value.trim() || "narasi_tk").replace(/[^a-zA-Z0-9_-]/g, "_");
+
+      if (!key) return showStatus("Masukkan Gemini API Key terlebih dahulu.", "err");
+      if (!text) return showStatus("Teks naskah masih kosong.", "err");
+
+      generateBtn.disabled = true;
+      outputWrap.style.display = "none";
+      showStatus(`Sedang membuat suara ${selectedVoice} via Google Gemini TTS...`, "info");
+
+      const fullText = `${PROMPTS[lang][tpl]}\n\n${text}`;
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: fullText }] }],
+              generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: selectedVoice }
+                  }
+                }
+              }
+            })
+          }
+        );
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || `Error HTTP ${res.status}`);
+
+        const audioPart = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+        if (!audioPart) throw new Error("Data audio kosong dari server Gemini.");
+
+        const mime = audioPart.inlineData.mimeType || "";
+        const m = mime.match(/rate=(\d+)/);
+        const rate = m ? parseInt(m[1], 10) : 24000;
+
+        const wav = pcmToWavBlob(audioPart.inlineData.data, rate);
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        blobUrl = URL.createObjectURL(wav);
+
+        player.src = blobUrl;
+        dlBtn.href = blobUrl;
+        dlBtn.download = `${fname}.wav`;
+        outputWrap.style.display = "flex";
+        showStatus(`Berhasil! Suara ${selectedVoice} siap diputar dan diunduh (${fname}.wav).`, "ok");
+      } catch (err) {
+        showStatus("Gagal: " + err.message, "err");
+      } finally {
+        generateBtn.disabled = false;
+      }
+    });
+
+    setLang(lang);
+  </script>
+</body>
+</html>
