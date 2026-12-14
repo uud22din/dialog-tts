@@ -25,7 +25,6 @@
     }
     .wrap { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 12px; }
 
-    /* Top Bar mirip Dialoq Studio */
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
       padding: 12px 14px; background: var(--card); border: 1px solid var(--border); border-radius: 14px;
@@ -70,12 +69,19 @@
       transition: 0.15s ease; white-space: nowrap;
     }
     .btn:hover { border-color: var(--accent); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-row-gen { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; }
+    @media (max-width: 480px) { .btn-row-gen { grid-template-columns: 1fr; } }
+    .btn-test {
+      background: #27272a; border-color: #52525b; color: #f4f4f5;
+      font-size: 0.9rem; padding: 13px 10px; font-weight: 700;
+    }
+    .btn-test:hover { border-color: #fb7185; color: #fff; }
     .btn-primary {
-      width: 100%; background: var(--accent); border-color: var(--accent); color: #fff;
-      font-size: 0.96rem; padding: 13px; font-weight: 700;
+      background: var(--accent); border-color: var(--accent); color: #fff;
+      font-size: 0.95rem; padding: 13px 12px; font-weight: 700;
     }
     .btn-primary:hover { background: var(--accent-hover); }
-    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-download {
       width: 100%; background: var(--ok); border-color: var(--ok); color: #fff;
       font-size: 0.95rem; padding: 12px; font-weight: 700;
@@ -134,6 +140,10 @@
     }
     .v-row:active { background: rgba(255,255,255,0.05); }
     .v-name { font-size: 1rem; color: #f3f4f6; }
+    .rec-pill {
+      font-size: 0.68rem; padding: 2px 7px; border-radius: 999px; margin-left: 8px;
+      background: var(--accent-soft); color: #fda4af; font-weight: 700;
+    }
     .radio-outer {
       width: 22px; height: 22px; border-radius: 50%; border: 2px solid #9ca3af;
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -146,7 +156,6 @@
 </head>
 <body>
   <div class="wrap">
-    <!-- Header -->
     <div class="topbar">
       <div class="brand">
         <div class="logo-box">D</div>
@@ -161,7 +170,6 @@
       </div>
     </div>
 
-    <!-- API Key Card -->
     <div class="card">
       <div class="label-row">
         <label for="apiKey" id="lblApiKey">Gemini API Key</label>
@@ -173,7 +181,6 @@
       </div>
     </div>
 
-    <!-- Controls & Script Card -->
     <div class="card">
       <div class="grid-2">
         <div>
@@ -225,7 +232,10 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-primary" id="generateBtn">▶ Generate Audio</button>
+      <div class="btn-row-gen">
+        <button type="button" class="btn btn-test" id="testOneBtn">🔊 Tes 1 Kalimat (Hemat)</button>
+        <button type="button" class="btn btn-primary" id="generateBtn">▶ Generate Full Audio</button>
+      </div>
 
       <div id="statusBox" class="status"></div>
 
@@ -236,11 +246,11 @@
     </div>
   </div>
 
-  <!-- Modal Daftar Suara (Urutan Perempuan & Laki-laki persis screenshot) -->
+  <!-- Modal Daftar Suara -->
   <div class="modal-backdrop" id="voiceModal">
     <div class="modal-sheet">
       <div class="modal-top">
-        <span id="modalTitle">Pilih Suara</span>
+        <span id="modalTitle">Pilih Suara (★ = Top @Tanya.Kenapa)</span>
         <button type="button" class="btn" id="closeModalBtn" style="padding:5px 12px;font-size:0.78rem;">Selesai</button>
       </div>
       <div class="modal-scroll" id="voiceScroll"></div>
@@ -248,7 +258,8 @@
   </div>
 
   <script>
-    // Urutan 100% identik dengan screenshot Dialoq Studio
+    const RECOMMENDED = new Set(["Puck", "Fenrir", "Charon", "Zephyr", "Aoede"]);
+
     const FEMALE_VOICES = [
       ["Zephyr", "Bright"],
       ["Kore", "Firm"],
@@ -308,6 +319,7 @@
     const modelEl = document.getElementById("modelSelect");
     const outNameEl = document.getElementById("outName");
     const scriptEl = document.getElementById("scriptInput");
+    const testOneBtn = document.getElementById("testOneBtn");
     const generateBtn = document.getElementById("generateBtn");
     const statusBox = document.getElementById("statusBox");
     const outputWrap = document.getElementById("outputWrap");
@@ -365,7 +377,8 @@
         g.list.forEach(([id, desc]) => {
           const row = document.createElement("div");
           row.className = "v-row" + (id === selectedVoice ? " selected" : "");
-          row.innerHTML = `<span class="v-name">${id} — ${desc}</span><span class="radio-outer"></span>`;
+          const badge = RECOMMENDED.has(id) ? `<span class="rec-pill">★ Top</span>` : "";
+          row.innerHTML = `<span class="v-name">${id} — ${desc}${badge}</span><span class="radio-outer"></span>`;
           row.addEventListener("click", () => {
             selectedVoice = id;
             localStorage.setItem("ds_voice", selectedVoice);
@@ -408,6 +421,13 @@
       statusBox.className = "status " + cls;
     }
 
+    function extractFirstSentence(raw) {
+      const clean = raw.replace(/\s+/g, " ").trim();
+      const match = clean.match(/^.{10,220}?[.!?](?=\s|$)/);
+      if (match) return match[0];
+      return clean.slice(0, 140);
+    }
+
     function pcmToWavBlob(b64, sampleRate = 24000) {
       const bin = atob(b64);
       const pcm = new Uint8Array(bin.length);
@@ -437,21 +457,29 @@
 
     let blobUrl = null;
 
-    generateBtn.addEventListener("click", async () => {
+    async function runTTS(isSampleOnly) {
       const key = apiKeyEl.value.trim();
-      const text = scriptEl.value.trim();
+      const rawText = scriptEl.value.trim();
       const model = modelEl.value;
       const tpl = templateEl.value;
       const fname = (outNameEl.value.trim() || "narasi_tk").replace(/[^a-zA-Z0-9_-]/g, "_");
 
       if (!key) return showStatus("Masukkan Gemini API Key terlebih dahulu.", "err");
-      if (!text) return showStatus("Teks naskah masih kosong.", "err");
+      if (!rawText) return showStatus("Teks naskah masih kosong.", "err");
 
+      const targetText = isSampleOnly ? extractFirstSentence(rawText) : rawText;
+
+      testOneBtn.disabled = true;
       generateBtn.disabled = true;
       outputWrap.style.display = "none";
-      showStatus(`Sedang membuat suara ${selectedVoice} via Google Gemini TTS...`, "info");
+      showStatus(
+        isSampleOnly
+          ? `Tes 1 kalimat (${selectedVoice})... hemat kuota!`
+          : `Sedang membuat full audio (${selectedVoice}) via Google Gemini TTS...`,
+        "info"
+      );
 
-      const fullText = `${PROMPTS[lang][tpl]}\n\n${text}`;
+      const fullText = `${PROMPTS[lang][tpl]}\n\n${targetText}`;
 
       try {
         const res = await fetch(
@@ -489,15 +517,26 @@
 
         player.src = blobUrl;
         dlBtn.href = blobUrl;
-        dlBtn.download = `${fname}.wav`;
+        dlBtn.download = isSampleOnly ? `tes_${selectedVoice.toLowerCase()}.wav` : `${fname}.wav`;
         outputWrap.style.display = "flex";
-        showStatus(`Berhasil! Suara ${selectedVoice} siap diputar dan diunduh (${fname}.wav).`, "ok");
+        player.play().catch(() => {});
+
+        showStatus(
+          isSampleOnly
+            ? `Selesai tes 1 kalimat (${selectedVoice}): "${targetText}" — Jika cocok, klik Generate Full Audio.`
+            : `Berhasil! Full audio ${selectedVoice} siap diputar dan diunduh (${fname}.wav).`,
+          "ok"
+        );
       } catch (err) {
         showStatus("Gagal: " + err.message, "err");
       } finally {
+        testOneBtn.disabled = false;
         generateBtn.disabled = false;
       }
-    });
+    }
+
+    testOneBtn.addEventListener("click", () => runTTS(true));
+    generateBtn.addEventListener("click", () => runTTS(false));
 
     setLang(lang);
   </script>
