@@ -111,7 +111,7 @@
     .status.ok { display: block; background: #0f2e1b; color: #bbf7d0; border: 1px solid #14532d; }
     audio { width: 100%; border-radius: 10px; }
 
-    /* Bottom-Sheet Modal Persis Screenshot */
+    /* Bottom-Sheet Modal */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
       display: none; align-items: flex-end; justify-content: center; z-index: 999; padding: 10px;
@@ -139,7 +139,7 @@
       cursor: pointer; user-select: none;
     }
     .v-row:active { background: rgba(255,255,255,0.05); }
-    .v-name { font-size: 1rem; color: #f3f4f6; }
+    .v-name { font-size: 0.96rem; color: #f3f4f6; }
     .rec-pill {
       font-size: 0.68rem; padding: 2px 7px; border-radius: 999px; margin-left: 8px;
       background: var(--accent-soft); color: #fda4af; font-weight: 700;
@@ -195,7 +195,7 @@
         <div>
           <div class="label-row"><label id="lblVoice">Suara (Google Gemini)</label></div>
           <button type="button" class="btn voice-btn" id="openVoiceBtn">
-            <span id="voiceDisplay">Puck — Upbeat</span>
+            <span id="voiceDisplay">Puck — Antusias / Ceria</span>
             <span class="voice-badge" id="genderDisplay">Laki-laki ▾</span>
           </button>
         </div>
@@ -260,40 +260,41 @@
   <script>
     const RECOMMENDED = new Set(["Puck", "Fenrir", "Charon", "Zephyr", "Aoede"]);
 
+    // Format: [NamaAsliAPI, KarakterIndo, KarakterEng]
     const FEMALE_VOICES = [
-      ["Zephyr", "Bright"],
-      ["Kore", "Firm"],
-      ["Leda", "Youthful"],
-      ["Aoede", "Breezy"],
-      ["Callirrhoe", "Easy-going"],
-      ["Autonoe", "Bright"],
-      ["Despina", "Smooth"],
-      ["Erinome", "Clear"],
-      ["Laomedeia", "Upbeat"],
-      ["Achernar", "Soft"],
-      ["Gacrux", "Mature"],
-      ["Pulcherrima", "Forward"],
-      ["Vindemiatrix", "Gentle"],
-      ["Sulafat", "Warm"]
+      ["Zephyr", "Cerah", "Bright"],
+      ["Kore", "Tegas", "Firm"],
+      ["Leda", "Muda / Segar", "Youthful"],
+      ["Aoede", "Santai / Mengalir", "Breezy"],
+      ["Callirrhoe", "Rileks / Ramah", "Easy-going"],
+      ["Autonoe", "Cerah & Jelas", "Bright"],
+      ["Despina", "Halus / Lembut", "Smooth"],
+      ["Erinome", "Jernih", "Clear"],
+      ["Laomedeia", "Antusias / Ceria", "Upbeat"],
+      ["Achernar", "Lembut / Pelan", "Soft"],
+      ["Gacrux", "Dewasa / Matang", "Mature"],
+      ["Pulcherrima", "Lugas / Berani", "Forward"],
+      ["Vindemiatrix", "Anggun / Lembut", "Gentle"],
+      ["Sulafat", "Hangat", "Warm"]
     ];
 
     const MALE_VOICES = [
-      ["Puck", "Upbeat"],
-      ["Charon", "Informative"],
-      ["Fenrir", "Excitable"],
-      ["Orus", "Firm"],
-      ["Enceladus", "Breathy"],
-      ["Iapetus", "Clear"],
-      ["Umbriel", "Easy-going"],
-      ["Algieba", "Smooth"],
-      ["Algenib", "Gravelly"],
-      ["Rasalgethi", "Informative"],
-      ["Alnilam", "Firm"],
-      ["Schedar", "Even"],
-      ["Achird", "Friendly"],
-      ["Zubenelgenubi", "Casual"],
-      ["Sadachbia", "Lively"],
-      ["Sadaltager", "Knowledgeable"]
+      ["Puck", "Antusias / Ceria", "Upbeat"],
+      ["Charon", "Informatif / Berat", "Informative"],
+      ["Fenrir", "Berenergi / Semangat", "Excitable"],
+      ["Orus", "Tegas", "Firm"],
+      ["Enceladus", "Berbisik / Berdesah", "Breathy"],
+      ["Iapetus", "Jernih", "Clear"],
+      ["Umbriel", "Santai / Rileks", "Easy-going"],
+      ["Algieba", "Halus / Mulus", "Smooth"],
+      ["Algenib", "Serak / Berat", "Gravelly"],
+      ["Rasalgethi", "Informatif", "Informative"],
+      ["Alnilam", "Tegas / Mantap", "Firm"],
+      ["Schedar", "Datar / Stabil", "Even"],
+      ["Achird", "Ramah / Akrab", "Friendly"],
+      ["Zubenelgenubi", "Santai / Kasual", "Casual"],
+      ["Sadachbia", "Lincah / Hidup", "Lively"],
+      ["Sadaltager", "Berwibawa / Berpengetahuan", "Knowledgeable"]
     ];
 
     const PROMPTS = {
@@ -350,10 +351,11 @@
     document.getElementById("langEN").addEventListener("click", () => setLang("en"));
 
     function findVoiceInfo(id) {
+      const idx = lang === "id" ? 1 : 2;
       const f = FEMALE_VOICES.find(v => v[0] === id);
-      if (f) return { id: f[0], desc: f[1], gender: lang === "id" ? "Perempuan" : "Female" };
+      if (f) return { id: f[0], desc: f[idx], gender: lang === "id" ? "Perempuan" : "Female" };
       const m = MALE_VOICES.find(v => v[0] === id) || MALE_VOICES[0];
-      return { id: m[0], desc: m[1], gender: lang === "id" ? "Laki-laki" : "Male" };
+      return { id: m[0], desc: m[idx], gender: lang === "id" ? "Laki-laki" : "Male" };
     }
 
     function updateVoiceLabel() {
@@ -364,6 +366,7 @@
 
     function renderModal() {
       voiceScroll.innerHTML = "";
+      const idx = lang === "id" ? 1 : 2;
       const groups = [
         { title: lang === "id" ? "Perempuan" : "Female", list: FEMALE_VOICES },
         { title: lang === "id" ? "Laki-laki" : "Male", list: MALE_VOICES }
@@ -374,7 +377,9 @@
         h.textContent = g.title;
         voiceScroll.appendChild(h);
 
-        g.list.forEach(([id, desc]) => {
+        g.list.forEach(item => {
+          const [id, descId, descEn] = item;
+          const desc = lang === "id" ? descId : descEn;
           const row = document.createElement("div");
           row.className = "v-row" + (id === selectedVoice ? " selected" : "");
           const badge = RECOMMENDED.has(id) ? `<span class="rec-pill">★ Top</span>` : "";
