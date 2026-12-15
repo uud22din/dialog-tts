@@ -14,7 +14,7 @@
       --muted: #9ca3af;
       --accent: #e11d48;
       --accent-hover: #be123c;
-      --accent-soft: rgba(225, 29, 72, 0.15);
+      --accent-soft: rgba(225, 29, 72, 0.18);
       --ok: #16a34a;
       --err: #dc2626;
     }
@@ -49,7 +49,7 @@
       background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
       display: flex; flex-direction: column; gap: 11px;
     }
-    .label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+    .label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; gap: 8px; }
     label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 
     input, select, textarea {
@@ -98,12 +98,33 @@
       background: var(--accent-soft); color: #fda4af;
     }
 
-    .tags-bar { display: flex; gap: 6px; flex-wrap: wrap; }
-    .tag-chip {
-      font-size: 0.75rem; padding: 5px 9px; border-radius: 8px;
-      background: var(--surface); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    /* 10 Preset Ekspresi (Instruksi API, tidak ikut dibaca) */
+    .mood-box {
+      margin-top: 8px; padding: 10px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border);
     }
-    .tag-chip:hover { color: var(--text); border-color: var(--accent); }
+    .mood-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px; gap: 8px;
+    }
+    .mood-head span { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+    .mood-active-badge {
+      font-size: 0.72rem; padding: 2px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: #fda4af; font-weight: 700;
+    }
+    .mood-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mood-chip {
+      font-size: 0.76rem; padding: 6px 10px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+      cursor: pointer; user-select: none; transition: 0.15s ease; font-weight: 600;
+    }
+    .mood-chip:hover { color: var(--text); border-color: #fb7185; }
+    .mood-chip.active {
+      background: var(--accent); border-color: var(--accent); color: #fff;
+    }
+    .mood-hint {
+      margin-top: 7px; font-size: 0.72rem; color: var(--muted); line-height: 1.35;
+    }
 
     .status { font-size: 0.84rem; padding: 10px 12px; border-radius: 10px; display: none; line-height: 1.4; }
     .status.info { display: block; background: #1e293b; color: #93c5fd; border: 1px solid #334155; }
@@ -184,12 +205,11 @@
     <div class="card">
       <div class="grid-2">
         <div>
-          <div class="label-row"><label id="lblTemplate">Template Dialog</label></div>
-          <select id="templateSelect">
-            <option value="narasi">Narasi (1 Pembicara — @Tanya.Kenapa)</option>
-            <option value="edukasi">Narasi Edukasi Santai & Antusias</option>
-            <option value="serius">Narasi Medis / Informatif Tegas</option>
-            <option value="cerita">Bercerita Hangat & Mengalir</option>
+          <div class="label-row"><label for="paceSelect" id="lblPace">Tempo Bicara</label></div>
+          <select id="paceSelect">
+            <option value="normal">Normal & Stabil (@Tanya.Kenapa)</option>
+            <option value="cepat">Sedikit Cepat & Enerjik (Shorts)</option>
+            <option value="pelan">Tenang & Jelas (Istilah Sains)</option>
           </select>
         </div>
         <div>
@@ -219,16 +239,20 @@
         <div class="label-row">
           <label for="scriptInput" id="lblScript">Naskah</label>
           <div style="display:flex;gap:6px;">
+            <button type="button" class="btn" id="pauseBtn" style="padding:4px 10px;font-size:0.76rem;" title="Sisipkan jeda alami">⏸ + Jeda</button>
             <button type="button" class="btn" id="sampleBtn" style="padding:4px 10px;font-size:0.76rem;">✨ Sample</button>
             <button type="button" class="btn" id="clearBtn" style="padding:4px 10px;font-size:0.76rem;">Hapus</button>
           </div>
         </div>
-        <textarea id="scriptInput" placeholder="Tempel naskah dari skill di sini..."></textarea>
-        <div class="tags-bar" style="margin-top:8px;">
-          <span class="tag-chip" data-tag="[antusias] ">+ [antusias]</span>
-          <span class="tag-chip" data-tag="[serius] ">+ [serius]</span>
-          <span class="tag-chip" data-tag="[penasaran] ">+ [penasaran]</span>
-          <span class="tag-chip" data-tag="[jeda sebentar] ">+ [jeda]</span>
+        <textarea id="scriptInput" placeholder="Tempel naskah polos dari skill di sini (tanpa kurung siku)..."></textarea>
+
+        <div class="mood-box">
+          <div class="mood-head">
+            <span id="lblMood">Ekspresi Suara (10 Preset — Tidak Ikut Dibaca)</span>
+            <span class="mood-active-badge" id="moodActiveBadge">Edukasi Santai</span>
+          </div>
+          <div class="mood-bar" id="moodBar"></div>
+          <div class="mood-hint" id="moodHint">Klik salah satu ekspresi di atas untuk mengatur intonasi suara. Tanda [...] otomatis dibersihkan agar tidak ikut terbaca.</div>
         </div>
       </div>
 
@@ -297,29 +321,105 @@
       ["Sadaltager", "Berwibawa / Berpengetahuan", "Knowledgeable"]
     ];
 
-    const PROMPTS = {
+    // 10 Preset Ekspresi — dikirim sebagai instruksi gaya ke Gemini TTS, BUKAN ke teks naskah
+    const MOOD_PRESETS = [
+      {
+        id: "santai",
+        labelId: "Edukasi Santai",
+        labelEn: "Casual Edu",
+        promptId: "gaya narator edukasi yang santai, ramah, natural, dan jelas",
+        promptEn: "a casual, friendly, natural, and clear educational narrator tone"
+      },
+      {
+        id: "penasaran",
+        labelId: "Penasaran",
+        labelEn: "Curious",
+        promptId: "nada penasaran yang memancing rasa ingin tahu dengan intonasi bertanya yang hidup",
+        promptEn: "a curious, intriguing tone with lively questioning intonation"
+      },
+      {
+        id: "antusias",
+        labelId: "Antusias",
+        labelEn: "Upbeat",
+        promptId: "nada antusias, ceria, bersemangat, dan penuh energi positif",
+        promptEn: "an upbeat, enthusiastic, cheerful, and energetic tone"
+      },
+      {
+        id: "serius",
+        labelId: "Serius & Sains",
+        labelEn: "Serious Science",
+        promptId: "nada serius, informatif, objektif, dan melafalkan istilah ilmiah dengan sangat jelas",
+        promptEn: "a serious, informative, objective tone pronouncing scientific terms clearly"
+      },
+      {
+        id: "dramatis",
+        labelId: "Dramatis",
+        labelEn: "Dramatic",
+        promptId: "nada dramatis, sedikit tegang, dan penuh penekanan pada fakta penting",
+        promptEn: "a dramatic, slightly tense tone emphasizing critical facts"
+      },
+      {
+        id: "misterius",
+        labelId: "Misterius",
+        labelEn: "Mysterious",
+        promptId: "nada misterius, sedikit rendah dan dalam, membangun rasa penasaran pendengar",
+        promptEn: "a mysterious, deep, slightly hushed tone building suspense"
+      },
+      {
+        id: "cerita",
+        labelId: "Storytelling",
+        labelEn: "Storytelling",
+        promptId: "gaya bercerita yang hangat, akrab, dan mengalir halus seperti mengobrol dengan teman",
+        promptEn: "a warm, engaging, smooth storytelling tone as if talking to a friend"
+      },
+      {
+        id: "tegas",
+        labelId: "Tegas & Lugas",
+        labelEn: "Firm & Direct",
+        promptId: "nada tegas, lugas, berwibawa, dan meyakinkan tanpa ragu",
+        promptEn: "a firm, direct, authoritative, and confident tone"
+      },
+      {
+        id: "kaget",
+        labelId: "Kaget / Fakta",
+        labelEn: "Surprised",
+        promptId: "nada ekspresif penuh rasa terkejut saat mengungkap fakta mengejutkan",
+        promptEn: "an expressive, surprised tone as if revealing a mind-blowing fact"
+      },
+      {
+        id: "ramah",
+        labelId: "Ramah & Lembut",
+        labelEn: "Warm & Gentle",
+        promptId: "nada ramah, lembut, hangat, dan menenangkan dengan empati",
+        promptEn: "a warm, gentle, soothing, and empathetic tone"
+      }
+    ];
+
+    const PACE_PROMPTS = {
       id: {
-        narasi: "Bacakan naskah berikut dalam Bahasa Indonesia secara natural, jelas, dan ekspresif seperti narator video edukasi:",
-        edukasi: "Bacakan naskah berikut dalam Bahasa Indonesia dengan gaya santai, antusias, ramah, dan bertenaga:",
-        serius: "Bacakan naskah berikut dalam Bahasa Indonesia dengan nada informatif, tegas, dan berwibawa:",
-        cerita: "Bacakan naskah berikut dalam Bahasa Indonesia dengan intonasi bercerita yang hangat dan mengalir:"
+        normal: "dengan tempo stabil dan ritme yang pas untuk video pendek",
+        cepat: "dengan tempo sedikit cepat, lincah, dan bertenaga khas video Shorts",
+        pelan: "dengan tempo tenang, artikulasi rapi, dan jeda antar kalimat yang jelas"
       },
       en: {
-        narasi: "Read the following script naturally, clearly, and expressively like an educational narrator:",
-        edukasi: "Read the following script in a casual, upbeat, friendly, and energetic tone:",
-        serius: "Read the following script in an informative, firm, and authoritative tone:",
-        cerita: "Read the following script in a warm, smooth storytelling tone:"
+        normal: "at a steady, well-balanced pace suitable for short-form video",
+        cepat: "at a slightly brisk, punchy, energetic pace for short-form video",
+        pelan: "at a calm, clear pace with clean articulation and natural pauses"
       }
     };
 
     let lang = localStorage.getItem("ds_lang") || "id";
     let selectedVoice = localStorage.getItem("ds_voice") || "Puck";
+    let selectedMood = localStorage.getItem("ds_mood") || "santai";
+    if (!MOOD_PRESETS.some(m => m.id === selectedMood)) selectedMood = "santai";
 
     const apiKeyEl = document.getElementById("apiKey");
-    const templateEl = document.getElementById("templateSelect");
+    const paceEl = document.getElementById("paceSelect");
     const modelEl = document.getElementById("modelSelect");
     const outNameEl = document.getElementById("outName");
     const scriptEl = document.getElementById("scriptInput");
+    const moodBar = document.getElementById("moodBar");
+    const moodActiveBadge = document.getElementById("moodActiveBadge");
     const testOneBtn = document.getElementById("testOneBtn");
     const generateBtn = document.getElementById("generateBtn");
     const statusBox = document.getElementById("statusBox");
@@ -335,17 +435,52 @@
     apiKeyEl.value = localStorage.getItem("ds_apikey") || "";
     apiKeyEl.addEventListener("input", () => localStorage.setItem("ds_apikey", apiKeyEl.value.trim()));
 
+    paceEl.value = localStorage.getItem("ds_pace") || "normal";
+    paceEl.addEventListener("change", () => localStorage.setItem("ds_pace", paceEl.value));
+
     document.getElementById("toggleEye").addEventListener("click", () => {
       apiKeyEl.type = apiKeyEl.type === "password" ? "text" : "password";
     });
+
+    function getMoodObj(id) {
+      return MOOD_PRESETS.find(m => m.id === id) || MOOD_PRESETS[0];
+    }
+
+    function renderMoodChips() {
+      moodBar.innerHTML = "";
+      const activeObj = getMoodObj(selectedMood);
+      moodActiveBadge.textContent = lang === "id" ? activeObj.labelId : activeObj.labelEn;
+
+      MOOD_PRESETS.forEach(m => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "mood-chip" + (m.id === selectedMood ? " active" : "");
+        chip.textContent = lang === "id" ? m.labelId : m.labelEn;
+        chip.addEventListener("click", () => {
+          selectedMood = m.id;
+          localStorage.setItem("ds_mood", selectedMood);
+          renderMoodChips();
+        });
+        moodBar.appendChild(chip);
+      });
+    }
 
     function setLang(newLang) {
       lang = newLang;
       localStorage.setItem("ds_lang", lang);
       document.getElementById("langID").classList.toggle("active", lang === "id");
       document.getElementById("langEN").classList.toggle("active", lang === "en");
+      document.getElementById("lblMood").textContent =
+        lang === "id"
+          ? "Ekspresi Suara (10 Preset — Tidak Ikut Dibaca)"
+          : "Voice Expression (10 Presets — Not Spoken)";
+      document.getElementById("moodHint").textContent =
+        lang === "id"
+          ? "Klik salah satu ekspresi di atas untuk mengatur intonasi suara. Tanda [...] otomatis dibersihkan agar tidak ikut terbaca."
+          : "Select an expression preset to guide voice delivery. Any [...] tags are automatically stripped so they are never read aloud.";
       updateVoiceLabel();
       renderModal();
+      renderMoodChips();
     }
     document.getElementById("langID").addEventListener("click", () => setLang("id"));
     document.getElementById("langEN").addEventListener("click", () => setLang("en"));
@@ -366,7 +501,6 @@
 
     function renderModal() {
       voiceScroll.innerHTML = "";
-      const idx = lang === "id" ? 1 : 2;
       const groups = [
         { title: lang === "id" ? "Perempuan" : "Female", list: FEMALE_VOICES },
         { title: lang === "id" ? "Laki-laki" : "Male", list: MALE_VOICES }
@@ -400,20 +534,23 @@
     document.getElementById("closeModalBtn").addEventListener("click", () => voiceModal.classList.remove("open"));
     voiceModal.addEventListener("click", (e) => { if (e.target === voiceModal) voiceModal.classList.remove("open"); });
 
-    document.querySelectorAll(".tag-chip").forEach(chip => {
-      chip.addEventListener("click", () => {
-        const tag = chip.getAttribute("data-tag");
-        const start = scriptEl.selectionStart || 0;
-        const end = scriptEl.selectionEnd || 0;
-        const val = scriptEl.value;
-        scriptEl.value = val.slice(0, start) + tag + val.slice(end);
-        scriptEl.focus();
-      });
+    // Tombol bantu jeda alami (elipsis), bukan [jeda]
+    document.getElementById("pauseBtn").addEventListener("click", () => {
+      const start = scriptEl.selectionStart || 0;
+      const end = scriptEl.selectionEnd || 0;
+      const val = scriptEl.value;
+      const insert = "... ";
+      scriptEl.value = val.slice(0, start) + insert + val.slice(end);
+      scriptEl.selectionStart = scriptEl.selectionEnd = start + insert.length;
+      scriptEl.focus();
     });
 
     document.getElementById("sampleBtn").addEventListener("click", () => {
       outNameEl.value = "kenapa_perokok_susah_berhenti";
-      scriptEl.value = "[penasaran] Kenapa seorang perokok susah banget buat berhenti, padahal sudah tahu bahayanya? [antusias] Jawabannya ada di dalam otak kamu! Begitu asap rokok dihisap, zat nikotin melesat ke otak hanya dalam sepuluh detik. [serius] Di sana, nikotin membajak sistem hadiah otak dengan membanjiri hormon dopamin, bikin tubuh terasa rileks sesaat.";
+      selectedMood = "penasaran";
+      localStorage.setItem("ds_mood", selectedMood);
+      renderMoodChips();
+      scriptEl.value = "Kenapa seorang perokok susah banget buat berhenti, padahal sudah tahu bahayanya? Jawabannya ada di dalam otak kamu! Begitu asap rokok dihisap, zat nikotin melesat ke otak hanya dalam sepuluh detik. Di sana, nikotin membajak sistem hadiah otak dengan membanjiri hormon dopamin, bikin tubuh terasa rileks sesaat.";
     });
 
     document.getElementById("clearBtn").addEventListener("click", () => {
@@ -426,11 +563,30 @@
       statusBox.className = "status " + cls;
     }
 
+    // Bersihkan kurung siku [...] agar tidak pernah ikut dibaca oleh Gemini TTS
+    function sanitizeScript(raw) {
+      return raw
+        .replace(/\[\s*jeda[^\]]*\]/gi, "... ")
+        .replace(/\[[^\]]+\]/g, "")
+        .replace(/[ \t]{2,}/g, " ")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+
     function extractFirstSentence(raw) {
       const clean = raw.replace(/\s+/g, " ").trim();
       const match = clean.match(/^.{10,220}?[.!?](?=\s|$)/);
       if (match) return match[0];
       return clean.slice(0, 140);
+    }
+
+    function buildStyleInstruction() {
+      const mood = getMoodObj(selectedMood);
+      const pace = PACE_PROMPTS[lang][paceEl.value] || PACE_PROMPTS[lang].normal;
+      if (lang === "id") {
+        return `Bacakan naskah berikut dalam Bahasa Indonesia dengan ${mood.promptId}, ${pace}. Langsung bacakan teks naskahnya saja:`;
+      }
+      return `Read the following script in ${mood.promptEn}, ${pace}. Speak only the script text:`;
     }
 
     function pcmToWavBlob(b64, sampleRate = 24000) {
@@ -464,27 +620,28 @@
 
     async function runTTS(isSampleOnly) {
       const key = apiKeyEl.value.trim();
-      const rawText = scriptEl.value.trim();
+      const cleanedText = sanitizeScript(scriptEl.value);
       const model = modelEl.value;
-      const tpl = templateEl.value;
       const fname = (outNameEl.value.trim() || "narasi_tk").replace(/[^a-zA-Z0-9_-]/g, "_");
+      const moodObj = getMoodObj(selectedMood);
+      const moodLabel = lang === "id" ? moodObj.labelId : moodObj.labelEn;
 
       if (!key) return showStatus("Masukkan Gemini API Key terlebih dahulu.", "err");
-      if (!rawText) return showStatus("Teks naskah masih kosong.", "err");
+      if (!cleanedText) return showStatus("Teks naskah masih kosong.", "err");
 
-      const targetText = isSampleOnly ? extractFirstSentence(rawText) : rawText;
+      const targetText = isSampleOnly ? extractFirstSentence(cleanedText) : cleanedText;
 
       testOneBtn.disabled = true;
       generateBtn.disabled = true;
       outputWrap.style.display = "none";
       showStatus(
         isSampleOnly
-          ? `Tes 1 kalimat (${selectedVoice})... hemat kuota!`
-          : `Sedang membuat full audio (${selectedVoice}) via Google Gemini TTS...`,
+          ? `Tes 1 kalimat (${selectedVoice} • ${moodLabel})... hemat kuota!`
+          : `Sedang membuat full audio (${selectedVoice} • ${moodLabel}) via Google Gemini TTS...`,
         "info"
       );
 
-      const fullText = `${PROMPTS[lang][tpl]}\n\n${targetText}`;
+      const fullText = `${buildStyleInstruction()}\n\n${targetText}`;
 
       try {
         const res = await fetch(
@@ -528,8 +685,8 @@
 
         showStatus(
           isSampleOnly
-            ? `Selesai tes 1 kalimat (${selectedVoice}): "${targetText}" — Jika cocok, klik Generate Full Audio.`
-            : `Berhasil! Full audio ${selectedVoice} siap diputar dan diunduh (${fname}.wav).`,
+            ? `Selesai tes 1 kalimat (${selectedVoice} • ${moodLabel}): "${targetText}" — Jika cocok, klik Generate Full Audio.`
+            : `Berhasil! Full audio ${selectedVoice} (${moodLabel}) siap diputar dan diunduh (${fname}.wav).`,
           "ok"
         );
       } catch (err) {
